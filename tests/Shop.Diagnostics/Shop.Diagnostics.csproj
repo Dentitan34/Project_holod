@@ -12,6 +12,7 @@
     <Compile Include="..\..\src\Shop\ComponentContracts.cs" Link="App\ComponentContracts.cs" />
     <Compile Include="..\..\src\Shop\RepairLogic.cs" Link="App\RepairLogic.cs" />
     <Compile Include="..\..\src\Shop\OrderService.cs" Link="App\OrderService.cs" />
+    <Compile Include="..\..\src\Shop\RegistrationService.cs" Link="App\RegistrationService.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\src\Shop\data.json" Link="data.json" CopyToOutputDirectory="PreserveNewest" />

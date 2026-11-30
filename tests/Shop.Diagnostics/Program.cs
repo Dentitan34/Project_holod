@@ -28,6 +28,7 @@ internal static class Program
 
         CheckInitialData(data);
         CheckD1(data);
+        CheckRegistration(data);
         CheckD2(data);
         CheckD3(data);
         CheckEmptySearchScenario(data);
@@ -82,6 +83,83 @@ internal static class Program
         Check("ПОСЛЕ: крайние пробелы удаляются", trimmed?.Login == "client", trimmed?.Login ?? "null");
         var wrongCase = RepairLogic.Authenticate(data.Users, "CLIENT");
         Check("ПОСЛЕ: регистр логина учитывается", wrongCase is null, wrongCase?.Login ?? "null");
+    }
+
+    private static void CheckRegistration(StoreData data)
+    {
+        Section("Регистрация нового пользователя");
+        var registrationData = Clone(data);
+        var directory = Path.Combine(Path.GetTempPath(), "shop-registration-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var dataPath = Path.Combine(directory, "work-data.json");
+        try
+        {
+            var registered = RegistrationService.TryRegister(registrationData, dataPath, "  master  ",
+                "  Сидоров   Пётр  Ильич ", out var user, out var error);
+            Check("Регистрация master выполнена", registered, error);
+            Check("Логин нормализован", user?.Login == "master", user?.Login ?? "null");
+            Check("ФИО нормализовано", user?.FullName == "Сидоров Пётр Ильич", user?.FullName ?? "null");
+            Check("Новый пользователь добавлен в Users",
+                registrationData.Users.Any(u => u.Login == "master"), $"Users = {registrationData.Users.Count}");
+
+            var saved = JsonSerializer.Deserialize<StoreData>(File.ReadAllText(dataPath))!;
+            Check("Пользователь сохранён в рабочий JSON",
+                saved.Users.Any(u => u.Login == "master" && u.FullName == "Сидоров Пётр Ильич"),
+                string.Join(", ", saved.Users.Select(u => u.Login)));
+            Check("Новый пользователь проходит вход",
+                RepairLogic.Authenticate(registrationData.Users, "master")?.FullName == "Сидоров Пётр Ильич");
+
+            var duplicate = RegistrationService.TryRegister(registrationData, dataPath, "master",
+                "Другой Пользователь", out _, out var duplicateError);
+            Check("Повторный логин отклонён",
+                !duplicate && duplicateError.Contains("уже зарегистрирован"), duplicateError);
+            Check("Дубликат не добавлен",
+                registrationData.Users.Count(u => u.Login == "master") == 1,
+                $"Users = {registrationData.Users.Count}");
+
+            var existing = RegistrationService.Validate(registrationData, "client", "Кто-то Другой");
+            Check("Существующий логин client занят", existing.Contains("уже зарегистрирован"), existing);
+
+            foreach (var invalidLogin in new[] { "", "  ", "ab", "a b", "user!" })
+            {
+                var invalid = RegistrationService.TryRegister(registrationData, dataPath, invalidLogin,
+                    "Тестовый Пользователь", out _, out var invalidError);
+                Check($"Отклонён логин «{invalidLogin}»", !invalid && invalidError.Length > 0, invalidError);
+            }
+
+            var emptyName = RegistrationService.TryRegister(registrationData, dataPath, "validlogin", "   ",
+                out _, out var nameError);
+            Check("Пустое ФИО отклонено", !emptyName && nameError.Contains("ФИО"), nameError);
+
+            var usersBefore = registrationData.Users.Count;
+            var badPath = Path.Combine(directory, "missing", "work-data.json");
+            var failed = RegistrationService.TryRegister(registrationData, badPath, "faileduser",
+                "Тестовый Пользователь", out _, out var saveError);
+            Check("Отказ записи не добавляет пользователя",
+                !failed && registrationData.Users.Count == usersBefore,
+                $"Users = {registrationData.Users.Count}, было {usersBefore}");
+            Check("Отказ записи сообщает об ошибке", saveError.Contains("Не удалось сохранить"), saveError);
+
+            var orderData = Clone(registrationData);
+            var newUser = orderData.Users.Single(u => u.Login == "master");
+            var cart = new List<CartLine>
+            {
+                new() { ProductId = "P4", Name = "Датчик оттайки", Size = "R290", Quantity = 1, Price = 90 }
+            };
+            var orderError = OrderService.Commit(orderData, newUser, cart,
+                new DateTime(2026, 11, 30, 12, 0, 0, DateTimeKind.Local));
+            Check("Новый пользователь может подтвердить заявку",
+                orderError == "" && orderData.Orders.Count == 1 && orderData.Orders[0].Login == "master",
+                orderError);
+
+            var evidence = Path.Combine(AppContext.BaseDirectory, "registered-work-data.json");
+            File.Copy(dataPath, evidence, true);
+            Console.WriteLine($"  [INFO] Пример данных после регистрации: {evidence}");
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     private static void CheckD2(StoreData data)

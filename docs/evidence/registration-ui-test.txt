@@ -1,0 +1,10 @@
+UI-тест регистрации (UIAutomation, Release-сборка)
+Дата: 30.11.2026
+Сценарий: открыть окно «Регистрация», ввести uitest / Test User, нажать «Зарегистрироваться».
+
+Main window: Холод — обслуживание холодильного оборудования
+Registration window: Регистрация — Холод
+Main login after registration: uitest
+Saved user: uitest / Test User
+Users count: 3
+RESULT: OK

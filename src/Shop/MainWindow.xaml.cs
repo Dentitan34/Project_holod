@@ -37,7 +37,7 @@ public partial class MainWindow : Window
             ready = true;
             RefreshCatalog();
             SetAccess();
-            StatusText.Text = "Откройте позицию кнопкой в строке каталога. Для заявки войдите по зарегистрированному логину.";
+            StatusText.Text = "Откройте позицию кнопкой в строке каталога. Для заявки войдите по зарегистрированному логину или зарегистрируйтесь.";
         }
         catch (Exception ex) when (ex is IOException or JsonException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -55,7 +55,7 @@ public partial class MainWindow : Window
     {
         SearchBox.IsEnabled = CategoryBox.IsEnabled = SortBox.IsEnabled = user != null;
         UserText.Text = user?.FullName ?? "Гость";
-        LoginBox.IsEnabled = LoginButton.IsEnabled = user == null;
+        LoginBox.IsEnabled = LoginButton.IsEnabled = RegisterButton.IsEnabled = user == null;
     }
     private void Login_Click(object sender, RoutedEventArgs e)
     {
@@ -66,8 +66,22 @@ public partial class MainWindow : Window
         }
         user = RepairLogic.Authenticate(data.Users, LoginBox.Text);
         SetAccess();
-        if (user == null) Message("Логин не найден. Введите логин из предоставленного списка пользователей.", true);
+        if (user == null) Message("Логин не найден. Проверьте логин или зарегистрируйтесь.", true);
         else StatusText.Text = "Вход выполнен: " + user.FullName;
+    }
+    private void Register_Click(object sender, RoutedEventArgs e)
+    {
+        if (user != null)
+        {
+            Message("Для регистрации нового пользователя сначала нажмите «Выйти».", true);
+            return;
+        }
+        var dialog = new RegisterWindow(data, dataPath) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.RegisteredUser is null) return;
+        LoginBox.Text = dialog.RegisteredUser.Login;
+        LoginBox.CaretIndex = LoginBox.Text.Length;
+        LoginBox.Focus();
+        StatusText.Text = $"Пользователь «{dialog.RegisteredUser.Login}» зарегистрирован. Нажмите «Войти».";
     }
     private void Logout_Click(object sender, RoutedEventArgs e)
     {
